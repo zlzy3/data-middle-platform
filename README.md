@@ -215,9 +215,16 @@ cargo run -- loop /tmp/p1.db
 # 仅执行迁移
 cargo run -- migrate /tmp/p1.db
 
-# 启动 Web 管理台
-cargo run -- serve data/p1.db 127.0.0.1:8080
+# 启动 Web 管理台（推荐用 loop 生成的库，可看到版本、工单、事件与审计）
+cargo run -- serve data/p1-loop.db 127.0.0.1:8080
 # 打开 http://127.0.0.1:8080/admin
+```
+
+Windows PowerShell 下可直接运行编译好的单二进制：
+
+```powershell
+.\target\release\p1.exe loop data\p1-loop.db
+.\target\release\p1.exe serve data\p1-loop.db 127.0.0.1:8080
 ```
 
 首次启动写入 6 个种子账号（幂等）：`admin / owner / engineer / analyst / auditor / compliance`，口令为「用户名 + 123」。**生产化必须替换口令散列**（当前为 `sha256(salt:password)` 的最小实现）。
@@ -229,9 +236,11 @@ cargo test
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 
-# 泄露扫描（INV-07）
+# 泄露扫描（INV-07），需 python3
 bash scripts/leak_scan.sh /tmp/loop.db /tmp/loop.log
 ```
+
+> Windows 若只有 `python` 而没有 `python3`，可执行 `sed 's/python3 -/python -/' scripts/leak_scan.sh | bash -s -- data/p1-loop.db`，无需改动脚本文件。
 
 ---
 
@@ -361,6 +370,36 @@ systemctl start p1
 - 生产环境必须替换 6 个种子账号的口令散列，并关闭默认口令。
 - 服务只监听 `127.0.0.1`，对外仅经 Nginx + TLS 暴露。
 - 审计表无原值列；日志与事件同样不落原值，泄露扫描作为发布前门禁。
+
+---
+
+## 使用边界与常见问题
+
+### 数据来源与接入方式
+
+系统**不主动连接任何业务系统，也不含 CDC / JDBC / 定时调度器**，它是一台「治理引擎」：由调用方把一批 JSONL/CSV 文本送进来完成入库登记。三种接入路径：
+
+1. Web 管理台 W2 `/admin#/batches`：有接入权限的角色（`engineer` / `owner` / `admin`）上传文本，调用 `POST /api/batches`（带 `Idempotency-Key`）。
+2. 命令行演示：`p1 demo` / `p1 loop` 把固定样例文本送入 `ingest::ingest`；
+3. 程序集成：外部 ETL 或调度任务调用 Rust 库函数 `p1::ingest::ingest(...)` 或按同一契约调用 HTTP 接口。
+
+入口先查固定数据源登记表 `src/ingest.rs` 的 `SOURCES`（目前为 `SRC_PRODUCT → products`、`SRC_CUSTOMER → customers`、`SRC_TRANSACTION → transactions`，机构范围均为 `ORG_HQ`），未登记源报 `UnknownSource`。仓库中的示例数据位于 `fixtures/*.jsonl` 与 `fixtures/transactions_B1.csv`，闭环演示的固定批次文本位于 `src/closed_loop.rs`。对接真实银行数据需补一层上游适配，并在 `SOURCES` 中登记新源。
+
+### 「合法」与「正确」的边界
+
+规则只能判断「值是否合法」（非空、唯一、枚举、范围、格式、外键、跨字段、机构单值），判断不了「值是否符合业务事实」。例如产品 `P0001` 的 `risk_level` 录成 `R2` 是合法枚举，但权威档案中应为 `R3`。因此系统保留 `downstream_report` 工单路径与人工验收：通过权威源/主数据交叉比对、跨批次分布异常、下游举报与抽样复核发现这类错误，再由修复批次重跑门禁并关单。任何声称能 100% 自动判定数据正确性的说法都不可信。
+
+### 入库后如何「出厂自检」
+
+分两层：入库时 `POST /api/batches` 对新批次自动执行清洗（落 `clean_record` + `clean_flag`）、质检（落 `quality_issue` 与质量报告，W3 只读不重算）；发布时 `POST /api/datasets/:id/publish` 在**单事务**内读报告过门禁（`publishable() = records > 0 && blocker == 0`）、校验机构单值、计算分级、旧版转 `Superseded`、插入新版、写审计与事件。读记录接口先做三级 `authorize` 并统一掩码，越权返回 403 且写 `deny` 审计；`leak_scan` 要求 `leaks=0`。
+
+### 血缘边表的来源
+
+血缘图由固定边表 `src/lineage.rs` 的 `SEED_EDGES` 与数据库中可选 `lineage_edge` 表合并构建，沿「被依赖 → 依赖方」做 BFS 可达闭包（`BTreeSet` 去重升序，有环也终止）。它**不是从 SQL/ETL 自动反向解析**的；生产接入需维护或由上游调度报送依赖边，否则报告只覆盖已登记的依赖。
+
+### 修复记录
+
+- **2026-12-28**：`src/ingest.rs::list_batches` 的 SELECT 漏选 `csv_header` 列，而 `row_to_batch` 读取该列并 `unwrap`，导致 `GET /api/batches`（W2 批次页面）触发 tokio worker panic、连接中断，浏览器表现为 `TypeError: Failed to fetch`。已在 SELECT 中补上 `csv_header`；重建后 122 项测试与全部只读接口验证通过。
 
 ---
 

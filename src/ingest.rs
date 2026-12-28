@@ -472,7 +472,7 @@ pub async fn get_batch(
 /// 批次列表（按 batch_id 升序，确定性）。
 pub async fn list_batches(pool: &SqlitePool) -> Result<Vec<IngestBatch>, IngestError> {
     let rows = sqlx::query(
-        "SELECT batch_id, source_id, fingerprint, byte_len, record_count, status, fix_of \
+        "SELECT batch_id, source_id, fingerprint, byte_len, record_count, status, fix_of, csv_header \
          FROM ingest_batch ORDER BY batch_id",
     )
     .fetch_all(pool)
