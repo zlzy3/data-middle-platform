@@ -145,6 +145,7 @@ P1 数据中台面向金融场景的数据治理需求，把「数据能不能�
 ```
 data-middle-platform/
 ├── Cargo.toml
+├── Cargo.lock
 ├── LICENSE
 ├── README.md
 ├── migrations/
@@ -169,8 +170,8 @@ data-middle-platform/
 │       ├── mod.rs
 │       ├── auth.rs               # 会话与登录
 │       ├── dto.rs                # 请求/响应结构
-│       ├── routes.rs             # 15 个业务接口 + 会话接口
-│       └── static/               # index.html / style.css / app.js
+│       └── routes.rs             # 15 个业务接口 + 会话接口
+├── web/static/                   # 管理台 SPA（index.html / style.css / app.js，rust-embed 内嵌）
 ├── tests/
 │   ├── p1_closed_loop.rs         # 8 个集成测试（与验收项一一对应）
 │   └── adversarial.rs            # 4 组对抗测试
@@ -178,6 +179,9 @@ data-middle-platform/
 │   └── expected/                 # 冻结基线（baseline.txt、leak_scan_result.txt）
 ├── scripts/
 │   └── leak_scan.sh              # 泄露扫描（INV-07），leaks 必须为 0
+├── deploy/                       # 部署运维：DEPLOY_OPS.md、systemd、Nginx/TLS、备份恢复、9 条告警
+├── docs/
+│   └── README_PROJECT.md         # 项目设计/实现说明（阶段 1–8 详细版）
 ├── TEST_REPORT.md                # 测试报告
 └── DEFECTS.md                    # 缺陷清单
 ```
@@ -189,7 +193,7 @@ data-middle-platform/
 ### 环境要求
 
 - Rust 1.75+（`rustup` 安装即可）
-- SQLite 3（随 `rusqlite` 静态链接，无需单独安装）
+- SQLite 3（随 `sqlx` 的 bundled SQLite 静态链接，无需单独安装）
 - 可选：`curl`、`jq` 用于接口验证
 
 ### 构建

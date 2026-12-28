@@ -1,0 +1,16 @@
+p1 batch=products/B1 records=4 pass_rate=0.75 blocker=4 warning=1 decision=rejected
+p1 batch=customers/B1 records=6 pass_rate=0.67 blocker=2 warning=1 decision=rejected
+p1 batch=transactions/B1 records=8 pass_rate=0.25 blocker=6 warning=0 decision=rejected
+p1 batch=products/B2 records=4 pass_rate=1.00 blocker=0 warning=0 decision=published version=1
+p1 batch=customers/B2 records=5 pass_rate=1.00 blocker=0 warning=0 decision=published version=1
+p1 access role=analyst dataset=customers level=L3 decision=denied reason=classification_exceeded
+p1 access role=compliance dataset=customers level=L4 decision=allowed
+p1 mask field=mobile raw_len=11 masked=138****0001
+p1 mask field=id_card raw_len=18 masked=110101********1234
+p1 impact change=rule:normalize_date affected=customers,products,transactions
+p1 impact change=source:SRC_PRODUCT affected=products
+p1 impact change=source:SRC_PRODUCT refs=true affected=products,transactions
+p1 ticket=TK-0001 dataset=products version=1 field=risk_level key=P0001 status=open
+p1 batch=products/B3 records=4 pass_rate=1.00 blocker=0 warning=0 decision=published version=2 superseded=1
+p1 ticket=TK-0001 status=closed fix_batch=products/B3
+p1 audit leaks=0

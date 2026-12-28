@@ -1,0 +1,4 @@
+{"id":"P0001","name":"稳健债券A","price":"100.00","category":"fund","risk_level":"R2"}
+{"id":"P0002","name":"成长股票B","price":"200.00","category":"stock","risk_level":"R3"}
+{"id":"P0003","name":"稳健存款C","price":"300.00","category":"deposit","risk_level":"R1"}
+{"id":"P0004","name":"平衡混合D","price":"50.00","category":"bond","risk_level":"R2"}

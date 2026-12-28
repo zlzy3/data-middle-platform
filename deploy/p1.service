@@ -1,0 +1,57 @@
+[Unit]
+Description=P1 金融数据治理与数据中台（单二进制 + SQLite）
+Documentation=file:///opt/p1/DEPLOY_OPS.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=p1
+Group=p1
+WorkingDirectory=/var/lib/p1
+# 只监听回环，外部流量一律经 Nginx TLS 反代进入
+ExecStart=/opt/p1/bin/p1 serve /var/lib/p1/p1.db 127.0.0.1:8080
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+# 单进程单库：同一时刻只允许一个实例（SQLite 写锁 + 迁移幂等）
+KillMode=mixed
+
+# ---- 日志：只进 journald，不落明文文件 ----
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=p1
+
+# ---- 沙箱（systemd 原生加固）----
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+# 唯一可写目录：数据库 + 备份暂存
+ReadWritePaths=/var/lib/p1
+UMask=0027
+
+# ---- 资源上限（设计文档 9.3：内存 < 512 MB）----
+MemoryMax=512M
+MemoryHigh=384M
+TasksMax=64
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target

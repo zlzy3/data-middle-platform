@@ -1,0 +1,11 @@
+[Unit]
+Description=P1 每日备份（02:30，带 15 分钟随机延迟）
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=15m
+Persistent=true
+Unit=p1-backup.service
+
+[Install]
+WantedBy=timers.target
