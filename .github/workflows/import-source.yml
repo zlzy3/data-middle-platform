@@ -1,7 +1,9 @@
 name: import-source
 
 on:
-  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/import-source.yml'
 
 permissions:
   contents: write
