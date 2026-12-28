@@ -1,0 +1,25 @@
+name: import-source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and extract source
+        run: |
+          curl -sSL -o /tmp/p1src.tar.gz "https://tmpfiles.org/dl/1798472911.3ea398f589e9d33a/wxAN8QmnXwJG/p1src.tar.gz"
+          tar xzf /tmp/p1src.tar.gz -C .
+          rm -rf .github
+      - name: Commit and push
+        run: |
+          git config user.name "zlzy3"
+          git config user.email "zlzy3@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: add P1 data governance platform source code" || echo "nothing to commit"
+          git push
